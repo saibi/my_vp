@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Youngmin Kim
+# SPDX-License-Identifier: MIT
 """재생 중인 영상의 음성을 재생 위치보다 앞서 인식/번역해 IINA(mpv)에 한국어 자막을 띄운다 (RAS).
 
 main.js가 실행한다. stdout으로 "SOCK <경로>"와 "MSG <문구>"를 보내고, 나머지는 mpv IPC로 한다.

@@ -1,4 +1,7 @@
 #!/bin/bash
+# Copyright (c) 2026 Youngmin Kim
+# SPDX-License-Identifier: MIT
+#
 # 자동 한국어 자막 플러그인과 도구, 모델을 설치하거나 제거한다 (INS). macOS 기본 bash 3.2에서 돈다.
 # curl | bash로도 실행하므로 받다가 끊겨도 일부만 실행되지 않게 마지막 줄에서만 main을 부른다.
 set -euo pipefail

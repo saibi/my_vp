@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Youngmin Kim
+// SPDX-License-Identifier: MIT
+
 // 메뉴와 단축키로 engine.py를 켜고 끈다. 나머지 일은 엔진이 mpv IPC로 직접 한다.
 const { console, core, menu, mpv, utils } = iina;
 
