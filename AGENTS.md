@@ -20,8 +20,8 @@ Claude Code, Codex, Antigravity(agy) 공통 지침입니다.
 | :--- | :--- | :--- |
 | 아이디어 (선택) | `m_idea <생각 또는 파일>` | main에 커밋된 `idea/<ID>_idea_<에이전트>-<모델>.md`, `plan/README.md`(인덱스) |
 | 계획 | `m_plan <요청 내용, 파일 또는 아이디어 ID>` | `plan/<ID>_plan_<에이전트>-<모델>.md`, `plan/README.md`(인덱스) |
-| 구현 | `m_impl <ID> [--review <claude\|codex\|agy>]` | 코드, `impl/<ID>_impl_<에이전트>-<모델>.md` |
-| 교차리뷰/개선 | `m_review <ID> <claude\|codex\|agy> [모델]` | `review/<ID>_review_<에이전트>-<모델>.md`(리뷰어), `review/<ID>_refine_<에이전트>-<모델>.md` |
+| 구현 | `m_impl <ID> [--goal] [--review <claude\|codex\|agy> [모델]]` (단계로 나눈 계획이면 한 단계씩, `--goal`은 끝까지) | 코드, `impl/<ID>_impl_<에이전트>-<모델>.md` |
+| 교차리뷰/개선 | `m_review <ID>[-S<번호>] <claude\|codex\|agy> [모델]` | `review/<ID>_review_[S<번호>_]<에이전트>-<모델>.md`(리뷰어), `review/<ID>_refine_<에이전트>-<모델>.md` |
 | 병합/정리 | `m_merge <ID>` | main의 squash 커밋 하나, 워크트리와 브랜치 삭제 |
 
 - 호출: Claude Code/agy는 `/m_plan`, Codex는 `$m_plan` (다른 스킬도 같음).
