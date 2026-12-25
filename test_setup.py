@@ -23,7 +23,10 @@ import engine  # noqa: E402
 TABLE = {n: (int(size), sha) for n, size, sha in
          re.findall(r"^(\S+\.(?:bin|gguf)) (\d+) ([0-9a-f]{64}) \S+", SETUP.read_text("utf-8"), re.M)}
 SMALL = "ggml-silero-v6.2.0.bin"
+WHISPER = "ggml-large-v3-turbo.bin"
 BIG = "gemma-4-E4B-it-Q4_0.gguf"
+FULL = {SMALL, WHISPER, BIG}
+LIGHT = set(TABLE) - {WHISPER, BIG}
 ENABLED = "PluginEnabled.io.github.saibi.ras"
 
 # 가짜 명령 하나가 이름에 따라 다르게 군다. 모르는 인수를 받으면 97로 실패한다
@@ -36,7 +39,7 @@ with open(base / "calls", "a") as f:
 def setting(key, default):
     path = base / key
     return path.read_text() if path.exists() else default
-def tool(path, text="#!/bin/sh\necho ' -rea, --reasoning'\n"):
+def tool(path, text="#!/bin/sh\necho ' -rea, --reasoning -nlp, --no-language-probabilities'\n"):
     path.write_text(text); path.chmod(0o755)
 if name == "uname" and args == ["-m"]:
     print(setting("arch", "arm64"))
@@ -70,6 +73,10 @@ elif name == "openssl" and args[:2] == ["dgst", "-sha256"]:
 elif name == "brew" and args[0] == "install":
     if sys.stdin.read():
         sys.exit(97)
+    if (base / "late-model").exists():  # 설치하는 동안 다른 프로그램이 만든 모델
+        late = Path(setting("late-model", ""))
+        late.parent.mkdir(parents=True, exist_ok=True)
+        late.write_bytes(b"BAD")
     bins = {"whisper.cpp": ["whisper-server", "whisper-vad-speech-segments"], "llama.cpp": ["llama-server"], "python": ["python3"]}
     for formula in args[1:]:
         for b in bins.get(formula, [formula]):
@@ -167,8 +174,23 @@ class Case(unittest.TestCase):
 
 
 class Install(Case):
-    def test_table_matches_engine(self):
-        self.assertEqual(set(TABLE), {m.name for m in (engine.WHISPER_MODEL, engine.VAD_MODEL, engine.LLM_MODEL)})
+    def test_models_match_engine(self):
+        for memory, names in ((8589934592, LIGHT), (17179869183, LIGHT), (17179869184, FULL)):
+            with self.subTest(memory):
+                self.set("memory", str(memory))
+                self.assertEqual("가벼운 모델" in self.run_setup("install"), names == LIGHT)
+                self.assertEqual({p.name for p in self.models.iterdir()}, names)
+                self.assertEqual({m.name for m in (engine.VAD_MODEL, *engine.pick_models(memory))}, names)
+                for name in names:
+                    (self.models / name).unlink()
+
+    def test_light_disk_space(self):
+        self.set("memory", "8589934592")
+        self.set("free", "5289460")  # 가벼운 모델 합계 + 2GB보다 1KB 모자람
+        self.assertIn("디스크 공간", self.run_setup("install", ok=False))
+        self.assertEqual(self.tree(), [])
+        self.set("free", "5289461")
+        self.run_setup("install")
 
     def test_usage(self):
         for args in ((), ("remove",), ("uninstall", "--help")):
@@ -194,7 +216,7 @@ class Install(Case):
         self.run_setup("install")  # 파일은 남아도 잠금은 풀렸다
 
     def test_refuses_without_changes(self):
-        cases = {"arch": ("x86_64", "Apple Silicon"), "memory": ("8589934592", "16GB"), "iina": ("1.4.4", "1.5"),
+        cases = {"arch": ("x86_64", "Apple Silicon"), "iina": ("1.4.4", "1.5"),
                  "free": ("8023679", "디스크 공간")}  # 모델 합계 + 2GB보다 1KB 모자람
         for key, (value, message) in cases.items():
             with self.subTest(key):
@@ -218,11 +240,18 @@ class Install(Case):
         self.assertEqual(path.read_bytes()[:3], b"BAD")
         self.assertEqual(self.calls("brew") + self.calls("curl"), [])
 
+    def test_model_appearing_later_is_verified(self):
+        path = self.models / BIG
+        self.set("late-model", str(path))
+        self.assertIn(str(path), self.run_setup("install", ok=False))
+        self.assertEqual(path.read_bytes(), b"BAD")
+        self.assertFalse(self.dest.exists())
+
     def test_install_then_update(self):
         output = self.run_setup("install")
         self.assertIn("설치했습니다", output)
         self.assertEqual(self.calls("brew"), ["brew install ffmpeg whisper.cpp llama.cpp python"])
-        self.assertEqual({p.name: p.stat().st_size for p in self.models.iterdir()}, {n: s for n, (s, _) in TABLE.items()})
+        self.assertEqual({p.name: p.stat().st_size for p in self.models.iterdir()}, {n: TABLE[n][0] for n in FULL})
         self.assertEqual(self.calls("defaults write"), [f"defaults write com.colliderli.iina {ENABLED} -bool true"])
         self.assertFalse(self.dest.is_symlink())
 
@@ -236,11 +265,12 @@ class Install(Case):
             self.assertEqual((self.dest / name).read_bytes(), (PLUGIN / name).read_bytes())
         self.assertEqual(len(list(self.dest.iterdir())), 3)
 
-    def test_old_llama_is_upgraded(self):
+    def test_old_tools_are_upgraded(self):
         self.run_setup("install")
-        (self.bin / "llama-server").write_text("#!/bin/sh\nyes old | head -n 100000\n")
-        self.run_setup("install")
-        self.assertEqual(self.calls("brew")[-1], "brew install llama.cpp")
+        for tool, formula in (("llama-server", "llama.cpp"), ("whisper-server", "whisper.cpp")):
+            (self.bin / tool).write_text("#!/bin/sh\nyes old | head -n 100000\n")
+            self.run_setup("install")
+            self.assertEqual(self.calls("brew")[-1], "brew install " + formula)
 
     def test_tool_still_missing(self):
         self.set("brew-skips", "whisper-vad-speech-segments")
@@ -260,7 +290,7 @@ class Install(Case):
         self.models.mkdir(parents=True)
         (self.models / (SMALL + ".my_vp.part")).symlink_to(outside)
         self.model(BIG, size=TABLE[BIG][0] + 1, suffix=".my_vp.part", text="BAD")  # 너무 큼: 버리고 새로
-        self.model("ggml-large-v3-turbo.bin", suffix=".my_vp.part")                # 다 받음: 받지 않고 확인만
+        self.model(WHISPER, suffix=".my_vp.part")                                  # 다 받음: 받지 않고 확인만
         self.run_setup("install")
         self.assertEqual(outside.read_text(), "keep")
         self.assertFalse((self.models / SMALL).is_symlink())
@@ -270,13 +300,13 @@ class Install(Case):
         self.model(SMALL, size=10, suffix=".my_vp.part", text="BAD")
         self.set("no-resume")
         self.run_setup("install")
-        self.assertEqual(set(TABLE), {p.name for p in self.models.iterdir()})
+        self.assertEqual(FULL, {p.name for p in self.models.iterdir()})
         self.assertEqual([" -C - " in c for c in self.calls("curl")], [True, False] * 3)
 
     def test_download_failures(self):
         self.set("offline")
         self.assertIn("이어서", self.run_setup("install", ok=False))
-        self.assertEqual([p.name for p in self.models.iterdir()], ["ggml-large-v3-turbo.bin.my_vp.part"])
+        self.assertEqual([p.name for p in self.models.iterdir()], [SMALL + ".my_vp.part"])
         (self.fake / "offline").unlink()
         self.set("corrupt")
         self.assertIn("예상과 달라", self.run_setup("install", ok=False))

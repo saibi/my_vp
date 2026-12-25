@@ -9,11 +9,18 @@
 - 한 번 만든 자막은 보관해 다음에 바로 보여주고, 다 만들면 `.ko.srt` 파일로 저장합니다.
 
 ## 필요한 것
-- Apple Silicon Mac, 메모리 16GB 이상. 자막을 만드는 동안 메모리를 약 7GB 씁니다.
+- Apple Silicon Mac
 - [Homebrew](https://brew.sh), [IINA](https://iina.io) 1.5 이상
-- 저장 공간 약 8GB (모델 약 6.2GB 포함)
+- 저장 공간과 메모리. 설치할 때 Mac의 메모리에 맞는 모델을 자동으로 고릅니다.
 
-Intel Mac이나 메모리가 16GB보다 작은 Mac에는 설치되지 않습니다. 그런 Mac에서는 다른 Mac에서 만든 `.ko.srt`를 영상과 같은 폴더에 옮겨 두고 보면 됩니다. 이때는 플러그인이 필요 없습니다.
+| Mac의 메모리 | 모델 | 필요한 저장 공간 | 자막을 만드는 동안 쓰는 메모리 |
+| :--- | :--- | :--- | :--- |
+| 16GB 이상 | Whisper large-v3-turbo, Gemma 4 E4B (약 6.2GB) | 약 8.2GB | 약 7GB |
+| 16GB 미만 | 압축한 Whisper large-v3-turbo, Gemma 4 E2B (약 3.4GB) | 약 5.4GB | 약 4GB |
+
+16GB 미만에서 쓰는 모델은 번역이 조금 더 직역투입니다.
+
+Intel Mac에는 설치되지 않습니다. 그런 Mac에서는 다른 Mac에서 만든 `.ko.srt`를 영상과 같은 폴더에 옮겨 두고 보면 됩니다. 이때는 플러그인이 필요 없습니다.
 
 ## 설치
 ```
@@ -24,7 +31,7 @@ curl -fsSL https://raw.githubusercontent.com/saibi/my_vp/main/setup.sh | bash -s
 실행할 내용을 먼저 보고 싶으면 [setup.sh](setup.sh)를 읽어 보거나, 저장소를 clone해서 `./setup.sh install`로 설치합니다.
 
 ### 업데이트
-설치 명령을 다시 실행합니다. 이미 있는 도구와 모델은 그대로 두고, 필요한 옵션이 없는 옛 `llama.cpp`만 업데이트합니다.
+설치 명령을 다시 실행합니다. 이미 있는 도구와 모델은 그대로 두고, 필요한 옵션이 없는 옛 `llama.cpp`와 `whisper.cpp`만 업데이트합니다.
 
 ### 제거
 IINA를 종료하고 실행합니다.
@@ -47,8 +54,9 @@ curl -fsSL https://raw.githubusercontent.com/saibi/my_vp/main/setup.sh | bash -s
 
 ## 알려진 한계
 - 로컬 파일만 지원하고, 한 번에 창 하나에서만 쓸 수 있습니다.
-- M1 Max 32GB에서만 확인했습니다. 더 느린 Mac에서는 자막이 재생을 따라가지 못할 수 있습니다 (M1 Max에서는 재생의 약 3배 속도로 처리).
-- 영화 한 편 전체, 실제 일본어/한국어 영화, 외장 디스크의 영상은 아직 확인하지 못했습니다.
+- 처리 속도는 M1 Max 32GB에서 재생의 약 3배, M1 MacBook Air 8GB에서 약 1.2배(대사가 쉴 새 없는 영화)에서 2배(보통 영화)입니다. M1 Air의 값은 IINA로 재생하지 않고 처리만 해서 잰 것이고, 실제 재생은 대사가 적은 영화로 6분 동안만 확인했습니다. M1 Air에서는 다른 무거운 앱과 함께 쓰면 자막이 재생을 따라가지 못할 수 있습니다.
+- M1 Air에서는 설치한 뒤 처음 켤 때 첫 자막까지 1분쯤 걸릴 수 있습니다.
+- 영화 한 편 전체, 실제 한국어 영화, 외장 디스크의 영상은 아직 확인하지 못했습니다.
 - 켜거나 건너뛴 직후 몇 초의 대사는 자막 없이 지나갑니다.
 - 번역 품질은 작은 로컬 모델 수준입니다. 반말과 존댓말이 섞일 수 있고, 잘못 들은 대사는 그대로 번역됩니다.
 - 번역 모델이 형식에 맞지 않는 답을 세 번 이어서 내면 그 대사는 원문으로 남고, 다시 켜도 번역하지 않습니다.
@@ -94,4 +102,4 @@ ffmpeg(음성 추출) -> Silero VAD(말하는 구간 찾기) -> Whisper(인식) 
 | [Python](https://www.python.org) | Python-2.0 (PSF) |
 | [Whisper large-v3-turbo](https://huggingface.co/ggerganov/whisper.cpp) 모델 | MIT |
 | [Silero VAD](https://huggingface.co/ggml-org/whisper-vad) 모델 | MIT |
-| [Gemma 4 E4B](https://huggingface.co/ggml-org/gemma-4-E4B-it-GGUF) 모델 | Apache-2.0 |
+| [Gemma 4 E4B](https://huggingface.co/ggml-org/gemma-4-E4B-it-GGUF), [Gemma 4 E2B](https://huggingface.co/ggml-org/gemma-4-E2B-it-GGUF) 모델 | Apache-2.0 |

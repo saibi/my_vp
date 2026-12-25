@@ -16,12 +16,17 @@ DEV_LINK="$PLUGINS/ras.iinaplugin.iinaplugin-dev"  # iina-plugin link가 만드�
 CACHE="$HOME/Library/Caches/my_vp/ras"
 LOG="$HOME/Library/Logs/my_vp-ras.log"
 MODELS="$HOME/.cache/whisper-cpp/models"  # gen_kor_subtitle과 공유
-# 이름, 바이트, SHA-256, Hugging Face 저장소
-MODEL_TABLE="\
+# 이름, 바이트, SHA-256, Hugging Face 저장소. 어느 것을 쓸지는 엔진의 pick_models와 같아야 한다
+COMMON_MODELS="\
+ggml-silero-v6.2.0.bin 885098 2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987 ggml-org/whisper-vad"
+FULL_MODELS="\
 ggml-large-v3-turbo.bin 1624555275 1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69 ggerganov/whisper.cpp
-ggml-silero-v6.2.0.bin 885098 2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987 ggml-org/whisper-vad
 gemma-4-E4B-it-Q4_0.gguf 4590807392 a555b900214b477d8880e7832e0b8925e139b0159640036b09fe472b6f2097f2 ggml-org/gemma-4-E4B-it-GGUF"
-MIN_MEMORY=17179869184  # 16GB. 엔진이 약 7GB를 쓴다
+LIGHT_MODELS="\
+ggml-large-v3-turbo-q5_0.bin 574041195 394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2 ggerganov/whisper.cpp
+gemma-4-E2B-it-Q4_0.gguf 2841481184 8e30dff3ac4c8434c49a7036fa15564bdbb6044e42bf04550bf1a096ad7e6a52 ggml-org/gemma-4-E2B-it-GGUF"
+MODEL_TABLE="$COMMON_MODELS"$'\n'"$FULL_MODELS"$'\n'"$LIGHT_MODELS"  # 설치할 때는 use_models가 이 Mac의 것만 남긴다
+FULL_MEMORY=17179869184  # 16GB. 이보다 작으면 가벼운 모델을 쓴다 (LMM)
 MARGIN=2000000000       # 도구와 임시 파일 몫으로 남길 디스크 공간 (어림값)
 ROOT="${MY_VP_TEST_ROOT:-}"  # test_setup.py 전용
 BIN="$ROOT/opt/homebrew/bin"  # 엔진과 main.js가 이 경로만 쓴다
@@ -31,7 +36,8 @@ SOURCE="" WORK="" STAGE="" SWAPPING=""
 
 usage() {
   cat <<'END'
-사용법: setup.sh install     도구, 모델(약 6.2GB), 플러그인을 설치합니다. 다시 실행하면 업데이트합니다
+사용법: setup.sh install     도구, 모델(메모리에 따라 약 3.4GB 또는 6.2GB), 플러그인을 설치합니다.
+                             다시 실행하면 업데이트합니다
         setup.sh uninstall   플러그인, 캐시, 로그를 지웁니다. 모델은 지울지 물어봅니다
 END
 }
@@ -80,12 +86,9 @@ gigabytes() { printf '%d.%dGB' $(($1 / 1000000000)) $(($1 / 100000000 % 10)); }
 # ---------- 설치 ----------
 
 check_mac() {
-  local memory app version major minor
+  local app version major minor
   [ "$(uname -m)" = arm64 ] ||
     fail "Apple Silicon Mac에서만 쓸 수 있습니다. Apple Silicon Mac이라면 Rosetta를 끈 터미널에서 다시 실행하세요."
-  memory=$(sysctl -n hw.memsize)
-  [ "$memory" -ge "$MIN_MEMORY" ] ||
-    fail "메모리가 16GB 이상이어야 합니다 (이 Mac: $((memory / 1073741824))GB). 다른 Mac에서 만든 .ko.srt 파일을 영상과 함께 옮겨서 보세요."
   [ -x "$BIN/brew" ] || fail "Homebrew가 필요합니다. https://brew.sh 에서 설치한 뒤 다시 실행하세요."
 
   app="$HOME/Applications/IINA.app"
@@ -101,16 +104,32 @@ check_mac() {
     say "주의: macOS $version 에는 Homebrew의 빌드된 패키지가 없어 도구 설치가 오래 걸리거나 실패할 수 있습니다."
 }
 
+use_models() {
+  local memory
+  memory=$(sysctl -n hw.memsize)
+  if [ "$memory" -ge "$FULL_MEMORY" ]; then
+    MODEL_TABLE="$COMMON_MODELS"$'\n'"$FULL_MODELS"
+  else
+    MODEL_TABLE="$COMMON_MODELS"$'\n'"$LIGHT_MODELS"
+    say "메모리가 16GB보다 작아 가벼운 모델을 씁니다. 번역이 조금 덜 자연스러울 수 있습니다."
+  fi
+}
+
+# 이미 있는 모델 $1의 SHA-256이 $2인지. 다른 프로그램도 쓰는 파일이라 다르면 덮어쓰지 않고 멈춘다
+verify_model() {
+  say "모델 확인 중: $1"
+  { [ -f "$MODELS/$1" ] && [ "$(sha256 "$MODELS/$1")" = "$2" ]; } ||
+    fail "모델 파일이 예상과 다릅니다. 지워도 되는 파일이면 지우고 다시 실행하세요: $MODELS/$1"
+}
+
 check_models() {
-  local name size sha repo part got need=0 free
+  local name size sha repo part got need=0 free missing=""
   while read -r name size sha repo <&3; do
     if [ -e "$MODELS/$name" ]; then
-      say "모델 확인 중: $name"
-      # 다른 프로그램도 쓰는 파일이라 덮어쓰지 않는다
-      { [ -f "$MODELS/$name" ] && [ "$(sha256 "$MODELS/$name")" = "$sha" ]; } ||
-        fail "모델 파일이 예상과 다릅니다. 지워도 되는 파일이면 지우고 다시 실행하세요: $MODELS/$name"
+      verify_model "$name" "$sha"
       continue
     fi
+    missing="$missing$name $size $sha $repo"$'\n'
     part="$MODELS/$name.my_vp.part" got=0
     if [ -f "$part" ] && [ ! -L "$part" ]; then got=$(file_size "$part"); fi
     [ "$got" -le "$size" ] || got=$size  # 크기가 넘는 파일은 지우고 다시 받으므로 그만큼 비워진다
@@ -119,6 +138,7 @@ check_models() {
   need=$((need + MARGIN))
   free=$(($(df -Pk "$HOME" | awk 'NR == 2 { print $4 }') * 1024))
   [ "$free" -ge "$need" ] || fail "디스크 공간이 부족합니다. $(gigabytes "$need")가 필요한데 $(gigabytes "$free")가 남았습니다."
+  MODEL_TABLE="$missing"  # download_models가 받을 것
 }
 
 prepare_source() {
@@ -136,17 +156,18 @@ prepare_source() {
   done
 }
 
-llama_ok() {
+# 도구 $1에 엔진이 쓰는 옵션 $2가 있는지. 옛 버전에는 없다
+has_option() {
   local help
-  [ -x "$BIN/llama-server" ] || return 1
-  help=$("$BIN/llama-server" --help </dev/null 2>&1) || true
-  [[ "$help" == *"-rea,"* ]]  # 엔진이 쓰는 옵션. 옛 버전에는 없다
+  [ -x "$BIN/$1" ] || return 1
+  help=$("$BIN/$1" --help </dev/null 2>&1) || true
+  [[ "$help" == *"$2,"* ]]
 }
 
 missing_formulas() {
   [ -x "$BIN/ffmpeg" ] || echo ffmpeg
-  if [ ! -x "$BIN/whisper-server" ] || [ ! -x "$BIN/whisper-vad-speech-segments" ]; then echo whisper.cpp; fi
-  llama_ok || echo llama.cpp
+  if [ ! -x "$BIN/whisper-vad-speech-segments" ] || ! has_option whisper-server -nlp; then echo whisper.cpp; fi
+  has_option llama-server -rea || echo llama.cpp  # -np와 -cram은 -rea보다 먼저 생겼다
   [ -x "$BIN/python3" ] || echo python
 }
 
@@ -164,7 +185,11 @@ install_tools() {
 download_models() {
   local name size sha repo part url status
   while read -r name size sha repo <&3; do
-    [ ! -e "$MODELS/$name" ] || continue  # check_models가 확인했다
+    [ -n "$name" ] || continue  # 받을 것이 없으면 빈 줄 하나가 온다
+    if [ -e "$MODELS/$name" ]; then  # 도구를 설치하는 동안 다른 프로그램이 만들었다
+      verify_model "$name" "$sha"
+      continue
+    fi
     say "모델 받는 중: $name ($(gigabytes "$size"))"
     mkdir -p "$MODELS"
     part="$MODELS/$name.my_vp.part"
@@ -204,6 +229,7 @@ install_plugin() {
 
 install() {
   check_mac
+  use_models
   check_models
   prepare_source
   install_tools
@@ -251,7 +277,7 @@ remove_models() {
   say "" "남아 있는 모델 ($(gigabytes "$total"), $MODELS):"
   printf '  %s\n' $found
   if { : </dev/tty; } 2>/dev/null; then
-    printf 'gen_kor_subtitle도 이 모델을 씁니다. 모델도 지울까요? [y/N] ' >/dev/tty
+    printf 'gen_kor_subtitle 같은 다른 프로그램도 쓸 수 있습니다. 모델도 지울까요? [y/N] ' >/dev/tty
     read -r answer </dev/tty || answer=""
   fi
   case "$answer" in

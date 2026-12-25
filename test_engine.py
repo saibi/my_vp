@@ -426,6 +426,19 @@ class Messages(unittest.TestCase):
         self.assertEqual(out.getvalue().count("\n"), 1)
 
 
+class Models(unittest.TestCase):
+    def test_light_below_16gb(self):
+        light, full = e.pick_models(17179869183), e.pick_models(17179869184)
+        self.assertEqual([m.name for m in light], ["ggml-large-v3-turbo-q5_0.bin", "gemma-4-E2B-it-Q4_0.gguf"])
+        self.assertEqual([m.name for m in full], ["ggml-large-v3-turbo.bin", "gemma-4-E4B-it-Q4_0.gguf"])
+        self.assertIn((e.WHISPER_MODEL, e.LLM_MODEL), (light, full))
+
+    def test_server_options(self):
+        whisper, llama = (e.Servers.COMMANDS[n][0] for n in ("whisper", "llama"))
+        self.assertIn("-nlp", whisper)
+        self.assertEqual(llama[-4:], ["-np", "1", "-cram", "0"])
+
+
 class Version(unittest.TestCase):
     def test_same_version(self):
         info = json.loads((ROOT / "ras.iinaplugin/Info.json").read_text("utf-8"))

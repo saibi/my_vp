@@ -30,9 +30,17 @@ from pathlib import Path
 
 HOME = Path(os.path.expanduser("~"))
 MODELS = HOME / ".cache/whisper-cpp/models"  # gen_kor_subtitle과 공유
-WHISPER_MODEL = MODELS / "ggml-large-v3-turbo.bin"
 VAD_MODEL = MODELS / "ggml-silero-v6.2.0.bin"
-LLM_MODEL = MODELS / "gemma-4-E4B-it-Q4_0.gguf"
+
+
+def pick_models(memory):
+    """(인식 모델, 번역 모델). 16GB 미만이면 가벼운 것을 쓴다. setup.sh의 use_models와 기준이 같다 (LMM)"""
+    if memory < 16 * 1024 ** 3:
+        return MODELS / "ggml-large-v3-turbo-q5_0.bin", MODELS / "gemma-4-E2B-it-Q4_0.gguf"
+    return MODELS / "ggml-large-v3-turbo.bin", MODELS / "gemma-4-E4B-it-Q4_0.gguf"
+
+
+WHISPER_MODEL, LLM_MODEL = pick_models(os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE"))
 TOOLS = ("ffmpeg", "whisper-server", "whisper-vad-speech-segments", "llama-server")
 CACHE = HOME / "Library/Caches/my_vp/ras"
 LOG = HOME / "Library/Logs/my_vp-ras.log"
@@ -235,9 +243,12 @@ HTTP = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # 환경 �
 class Servers:
     """whisper-server와 llama-server. 필요할 때 띄우고, 다 쓰면 내린다"""
 
+    # -nlp: 쓰지 않는 언어별 확률을 구하느라 인코더를 한 번 더 돌리지 않게 한다. 언어 감지는 그대로 된다
+    # -np 1 -cram 0: 요청은 한 번에 하나고 프롬프트가 매번 다르다. 여분의 슬롯과 프롬프트 캐시는 메모리만 쓴다
     COMMANDS = {
-        "whisper": (["whisper-server", "-m", str(WHISPER_MODEL), "-sns", "-t", "8"], "/"),
-        "llama": (["llama-server", "-m", str(LLM_MODEL), "-c", "8192", "-rea", "off"], "/health"),
+        "whisper": (["whisper-server", "-m", str(WHISPER_MODEL), "-sns", "-nlp", "-t", "8"], "/"),
+        "llama": (["llama-server", "-m", str(LLM_MODEL), "-c", "8192", "-rea", "off", "-np", "1", "-cram", "0"],
+                  "/health"),
     }
 
     def __init__(self, work, lock_file):
@@ -732,7 +743,7 @@ class Engine:
                     self.wake.clear()
                 elif job.gap() is None:
                     message = job.finish()
-                    self.servers.stop()  # 메모리 약 7GB를 돌려준다
+                    self.servers.stop()  # 모델이 쓰던 메모리를 돌려준다
                     log("완료", job.video)
                     if message and not job.cancelled:
                         tell("MSG", message)
@@ -859,7 +870,7 @@ class Engine:
 # ---------- 시작 ----------
 
 def take_lock(timeout=10.0):
-    """엔진은 하나만 돈다 (모델 메모리 약 7GB). 앞 엔진이 정리하는 동안은 잠시 기다린다"""
+    """엔진은 하나만 돈다 (모델이 메모리를 4~7GB 쓴다). 앞 엔진이 정리하는 동안은 잠시 기다린다"""
     lock_file = open(CACHE / "engine.lock", "a+", encoding="utf-8")
     deadline = time.monotonic() + timeout
     while True:
