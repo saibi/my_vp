@@ -3,32 +3,24 @@
 자막 없는 영상을 IINA에서 재생하면서, 이 Mac 안에서 음성을 인식하고 번역해 한국어 자막을 바로 띄우는 IINA 플러그인입니다. 영상과 음성은 밖으로 보내지 않습니다.
 
 ## 필요한 것
-- Apple Silicon Mac (M1 Max 32GB에서만 확인), [IINA](https://iina.io) 1.5 이상
-- 켜 둔 동안 메모리 약 7GB, 모델 저장 공간 약 6.2GB
+- Apple Silicon Mac, 메모리 16GB 이상 (M1 Max 32GB에서만 확인). 켜 둔 동안 메모리를 약 7GB 씁니다.
+- [Homebrew](https://brew.sh), [IINA](https://iina.io) 1.5 이상
+- 저장 공간 약 8GB (모델 약 6.2GB 포함)
 
 ## 설치
-1. 도구를 설치합니다.
-   ```
-   brew install ffmpeg whisper.cpp llama.cpp python
-   ```
-2. 모델을 내려받고 SHA-256이 아래와 같은지 확인합니다.
-   ```
-   mkdir -p ~/.cache/whisper-cpp/models && cd ~/.cache/whisper-cpp/models
-   curl -fL -O https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo.bin
-   curl -fL -O https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin
-   curl -fL -O https://huggingface.co/ggml-org/gemma-4-E4B-it-GGUF/resolve/main/gemma-4-E4B-it-Q4_0.gguf
-   shasum -a 256 *
-   # a555b900214b477d8880e7832e0b8925e139b0159640036b09fe472b6f2097f2  gemma-4-E4B-it-Q4_0.gguf
-   # 1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69  ggml-large-v3-turbo.bin
-   # 2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987  ggml-silero-v6.2.0.bin
-   ```
-3. 이 저장소 폴더로 돌아와 플러그인을 연결합니다. 폴더를 옮기거나 지우면 연결이 끊어집니다.
-   ```
-   /Applications/IINA.app/Contents/MacOS/iina-plugin link "$(pwd)/ras.iinaplugin"
-   ```
-4. IINA 설정 > 플러그인에서 "자동 한국어 자막"을 켜고 IINA를 다시 시작합니다.
+```
+curl -fsSL https://raw.githubusercontent.com/saibi/my_vp/main/setup.sh | bash -s install
+```
+없는 도구(ffmpeg, whisper.cpp, llama.cpp, python)와 모델을 받고, 플러그인을 설치해 켭니다. 끝나면 IINA를 다시 시작합니다. 모델을 받다가 끊기면 같은 명령을 다시 실행합니다. 이어서 받습니다.
 
-지우려면 `iina-plugin unlink`에 같은 경로를 줍니다.
+업데이트도 같은 명령입니다. 이미 있는 도구와 모델은 그대로 두고, 필요한 옵션이 없는 옛 `llama.cpp`만 업데이트합니다.
+
+## 제거
+IINA를 종료하고 실행합니다.
+```
+curl -fsSL https://raw.githubusercontent.com/saibi/my_vp/main/setup.sh | bash -s uninstall
+```
+플러그인, 캐시, 로그를 지우고, 모델은 지울지 물어봅니다. Homebrew 도구와 영상 옆에 저장된 `.ko.srt`는 남깁니다.
 
 ## 사용
 - 영상을 열고 메뉴 막대의 플러그인 > "자동 자막 사용"을 누르거나 `Option+Command+K`를 누릅니다. 다시 누르면 꺼집니다.
@@ -39,6 +31,11 @@
 - 문제가 있으면 `~/Library/Logs/my_vp-ras.log`를 봅니다 (영상 경로가 들어 있으니 공개할 때 주의).
 
 ## 개발
-- 자체 검증: `python3 -m unittest test_engine`
+- 자체 검증: `python3 -m unittest` (엔진 `test_engine`, 설치/제거 `test_setup`)
+- 저장소의 플러그인을 바로 쓰려면 설치된 것을 지우고 (캐시와 로그도 지워집니다) 연결한 뒤 IINA 설정 > 플러그인에서 켭니다. `./setup.sh install`을 실행하면 다시 복사본으로 바뀝니다.
+  ```
+  ./setup.sh uninstall
+  /Applications/IINA.app/Contents/MacOS/iina-plugin link "$(pwd)/ras.iinaplugin"
+  ```
 - 아이디어/계획/구현/리뷰 기록: `idea/`, `plan/`, `impl/`, `review/`
 - 에이전트 작업 규칙: [AGENTS.md](AGENTS.md)
