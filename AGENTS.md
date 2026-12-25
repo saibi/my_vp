@@ -25,7 +25,7 @@ Claude Code, Codex, Antigravity(agy) 공통 지침입니다.
 | 병합/정리 | `m_merge <ID>` | main의 squash 커밋 하나, 워크트리와 브랜치 삭제 |
 
 - 호출: Claude Code/agy는 `/m_plan`, Codex는 `$m_plan` (다른 스킬도 같음).
-- 스킬 원본은 `.agents/skills/`에 있다 (`.claude/skills`는 그 폴더를 가리키는 심볼릭 링크). 수정은 원본에서 한다.
+- `m_*` 스킬은 이 저장소에 없다. https://github.com/saibi/my_skills 를 `~/.agents/skills`에 설치해서 쓴다 (빌드에는 필요 없음). 스킬은 그 원본을 고쳐 그 저장소에 커밋하고, 이 프로젝트에만 해당하는 내용은 이 파일에 쓴다.
 - 아이디어와 병합된 계획의 상태는 main의 `plan/README.md`에서, 병합 전인 계획은 `git worktree list`에서 확인한다.
 
 ### 워크트리
