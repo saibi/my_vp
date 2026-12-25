@@ -1,0 +1,16 @@
+{
+  "name": "자동 한국어 자막",
+  "identifier": "io.github.saibi.ras",
+  "version": "0.1.0",
+  "description": "재생 중인 영상의 음성을 이 Mac에서 인식하고 번역해 한국어 자막을 띄웁니다.",
+  "author": {
+    "name": "saibi",
+    "url": "https://github.com/saibi/my_vp"
+  },
+  "entry": "main.js",
+  "permissions": [
+    "show-osd",
+    "file-system"
+  ],
+  "preferenceDefaults": {}
+}

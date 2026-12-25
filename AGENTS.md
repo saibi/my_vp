@@ -1,8 +1,9 @@
 # 에이전트 지침
 
-## 프로젝트: my_vp (macOS 자동 자막 비디오 플레이어)
-- macOS 전용 자동 자막 비디오 플레이어 (iOS/iPadOS, Windows, Linux 지원은 범위 밖). 기술 스택은 아직 정하지 않았다 (첫 계획에서 정한다).
-- 자체 검증 / 빌드 명령: 아직 없음. 첫 구현(`m_impl`)이 정하고 여기에 적는다.
+## 프로젝트: my_vp (IINA 실시간 자동 한국어 자막 플러그인)
+- 자막 없는 로컬 영상을 IINA로 재생하면서 음성을 이 Mac에서 인식/번역해 한국어 자막을 띄운다. macOS 전용 (iOS/iPadOS, Windows, Linux와 독립 플레이어는 범위 밖).
+- 구성: `ras.iinaplugin/main.js`(메뉴, 엔진 실행/종료), `ras.iinaplugin/engine.py`(mpv 연결, 인식, 번역, 보관). Python 표준 라이브러리만 쓰고 빌드 단계는 없다. 설치 방법은 `README.md`.
+- 자체 검증: `python3 -m unittest test_engine` (모델과 IINA 없이 몇 초). 재생 연동을 바꿨으면 실제 IINA에서도 확인한다.
 - **public 저장소다. 커밋하지 않는다**: 개발자 Team ID, 인증서/프로비저닝 프로파일(`.p12`, `.mobileprovision`), API 키, 개인 이메일, 개인 영상/자막 파일. 커밋 작성자 이메일은 GitHub noreply 주소를 쓴다.
 - 새 기능의 계획 ID는 `plan/README.md`에서 중복을 확인하고 정한다.
 
@@ -60,7 +61,7 @@ WT="$ROOT/.worktree/<ID>"
   ```
 
 ## 버전 관리
-앱 버전은 `major.minor.patch`이고 루트의 `VERSION` 파일 한 곳에서만 고친다. 기술 스택을 정할 때 빌드가 이 파일을 읽게 한다.
+앱 버전은 `major.minor.patch`이고 원본은 루트의 `VERSION` 파일이다. 빌드 단계가 없으므로 `ras.iinaplugin/Info.json`의 `version`도 같은 커밋에서 같은 값으로 고친다 (`test_engine.py`가 확인한다).
 
 | 상황 | 올리는 방법 |
 | :--- | :--- |
