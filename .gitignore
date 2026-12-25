@@ -7,4 +7,10 @@ xcuserdata/
 *.p12
 *.mobileprovision
 .env
+.env.*
+!.env.example
+*.pem
+*.p8
+*.key
+*.cer
 *.swp
