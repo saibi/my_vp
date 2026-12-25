@@ -1,0 +1,10 @@
+.DS_Store
+__pycache__/
+build/
+.worktree/
+xcuserdata/
+*.xcworkspace/
+*.p12
+*.mobileprovision
+.env
+*.swp
