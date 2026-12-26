@@ -5,6 +5,7 @@
 - 구성: `ras.iinaplugin/main.js`(메뉴, 엔진 실행/종료), `ras.iinaplugin/engine.py`(mpv 연결, 인식, 번역, 보관), `setup.sh`(설치/제거, macOS 기본 bash 3.2). Python 표준 라이브러리만 쓰고 빌드 단계는 없다. 설치 방법은 `README.md`.
 - 자체 검증: `python3 -m unittest` (모델과 IINA 없이 30초 안팎). 재생 연동을 바꿨으면 실제 IINA에서도 확인한다.
 - **public 저장소다. 커밋하지 않는다**: 개발자 Team ID, 인증서/프로비저닝 프로파일(`.p12`, `.mobileprovision`), API 키, 개인 이메일, 개인 영상/자막 파일. 커밋 작성자 이메일은 GitHub noreply 주소를 쓴다.
+- 엔진(`ras.iinaplugin/engine.py`)과 훅(`.githooks/`), 모델 표(`setup.sh`)는 `my_splayer`와 `gen_kor_subtitle`이 복사해 쓰는 원본이다. 고쳤으면 **main에 병합한 뒤** `python3 "$ROOT/../gen_kor_subtitle/check_common.py"`를 실행하고 안내대로 복사본을 맞춘다 (`$ROOT`는 아래 "워크트리"의 값. 관리 방법은 그 저장소의 `COMMON.md`. 그 폴더가 없는 PC면 사용자에게 알린다).
 - 새 기능의 계획 ID는 `plan/README.md`에서 중복을 확인하고 정한다.
 
 Claude Code, Codex, Antigravity(agy) 공통 지침입니다.
